@@ -214,6 +214,9 @@ export const furnitureDefs = [
     {id: 'jardiniere-1', type: 'railPlanter', name: 'Jardinière de lavande', r: [758, 190, 778, 260], rot: -90, elev: 70},
     {id: 'jardiniere-2', type: 'railPlanter', name: 'Jardinière de lavande', r: [758, 300, 778, 370], rot: -90, elev: 70},
     {id: 'etagere-aromatiques', type: 'herbShelf', name: 'Étagère d\'aromatiques', r: [722, 130, 778, 165], rot: 0},
+    // coin café entre les deux portes-fenêtres : guéridon fonte + marbre Ø60, chaise pliante en bois face à lui
+    {id: 'gueridon-balcon', type: 'marbleBistroTable', name: 'Guéridon bistrot en fonte et marbre (Ø 60 x 72)', c: [712, 285], size: [60, 60], rot: 0},
+    {id: 'chaise-pliante-balcon', type: 'tarnoChair', name: 'Chaise pliable IKEA TÄRNÖ noir/brun clair (900.954.28, 39 x 40 x 79)', c: [664, 285], size: [39, 40], rot: 90, url: 'https://www.ikea.com/fr/fr/p/taernoe-chaise-exterieur-pliable-noir-teinte-brun-clair-90095428/'},
     // salon de jardin bas (canapé au sud face au nord, table d'appoint devant)
     {id: 'salon-canape', type: 'gardenSofa', name: 'Canapé de jardin bas 2 places', r: [640, 553, 770, 623], rot: 180},
     // table basse faite maison : bois de récup grisé, plateau = un carreau 60 x 60 gris (18 cm devant le canapé)

@@ -3057,7 +3057,191 @@ function ikeaBar(w, d) {
     return g;
 }
 
+
+// ---------- Balcon : guéridon bistrot fonte + marbre, chaise pliante en bois ----------
+
+
+// Texture de marbre blanc de Carrare procédurale : fond crème, nuages gris, veines sinueuses ramifiées.
+let _marbleTex;
+function marbleTexture() {
+    if (_marbleTex) return _marbleTex;
+    const S = 1024,
+        c = document.createElement('canvas');
+    c.width = c.height = S;
+    const x = c.getContext('2d');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const bg = x.createLinearGradient(0, 0, S, S);
+    bg.addColorStop(0, '#f4f2ee');
+    bg.addColorStop(0.5, '#ebe9e5');
+    bg.addColorStop(1, '#f2f0ec');
+    x.fillStyle = bg;
+    x.fillRect(0, 0, S, S);
+    // nuages gris très doux
+    for (let i = 0; i < 70; i++) {
+        const cx = rnd() * S,
+            cy = rnd() * S,
+            r = 40 + rnd() * 150,
+            gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gr.addColorStop(0, `rgba(150,152,158,${0.05 + rnd() * 0.07})`);
+        gr.addColorStop(1, 'rgba(150,152,158,0)');
+        x.fillStyle = gr;
+        x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    }
+    // veines : marche aléatoire à direction dominante diagonale, avec ramifications
+    const vein = (px, py, ang, len, w, depth) => {
+        x.beginPath();
+        x.moveTo(px, py);
+        const pts = [[px, py]];
+        for (let i = 0; i < len; i++) {
+            ang += (rnd() - 0.5) * 0.5;
+            px += Math.cos(ang) * 7;
+            py += Math.sin(ang) * 7;
+            x.lineTo(px, py);
+            pts.push([px, py]);
+        }
+        x.lineWidth = w;
+        x.stroke();
+        if (depth < 3)
+            for (let k = 0; k < 3; k++) {
+                const [bx, by] = pts[Math.floor(rnd() * pts.length)];
+                vein(bx, by, ang + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.7), len * 0.45, w * 0.55, depth + 1);
+            }
+    };
+    for (const [blur, a, w, col] of [
+        [7, 0.22, 7, '110,112,120'],
+        [2.5, 0.35, 2.6, '95,98,106'],
+        [0.6, 0.5, 1, '70,72,80'],
+    ]) {
+        x.filter = `blur(${blur}px)`;
+        seed = 11;
+        for (let i = 0; i < 4; i++) {
+            x.strokeStyle = `rgba(${col},${a})`;
+            vein(rnd() * S * 0.5, rnd() * S, 0.6 + rnd() * 0.5, 90, w, 0);
+        }
+    }
+    // quelques veinules dorées
+    x.filter = 'blur(1.5px)';
+    seed = 31;
+    x.strokeStyle = 'rgba(190,165,120,0.28)';
+    for (let i = 0; i < 2; i++) vein(rnd() * S, rnd() * S, 0.8, 60, 2, 1);
+    x.filter = 'none';
+    _marbleTex = new THREE.CanvasTexture(c);
+    _marbleTex.colorSpace = THREE.SRGBColorSpace;
+    _marbleTex.anisotropy = 8;
+    return _marbleTex;
+}
+
+// Guéridon : plateau marbre blanc veiné (Ø w, 2 cm) sur plateau de fonte, colonne et pied tripode en fonte noire.
+function marbleBistroTable(w, d) {
+    const g = new THREE.Group(),
+        r = Math.min(w, d) / 2,
+        iron = std(0x1b1c1e, {roughness: 0.5, metalness: 0.6}),
+        marble = std(0xffffff, {roughness: 0.14, map: marbleTexture()});
+    const H = 72;
+    const top = Cyl(g, r, r, 2, 0, H - 1, 0, marble);
+    top.material = [marble, marble, marble]; // flanc, dessus, dessous : même veinage
+    // chant biseauté : fine bague légèrement plus claire sous le plateau
+    Cyl(g, r - 0.4, r - 0.4, 0.4, 0, H - 2.2, 0, std(0xdedcd8, {roughness: 0.3}));
+    Cyl(g, r - 0.3, r - 0.3, 1.2, 0, H - 2.6, 0, iron);
+    Cyl(g, r - 2.5, r - 2.5, 0.8, 0, H - 3.6, 0, iron);
+    // colonne balustre tournée en fonte (profil de révolution : bagues, renflement, cou)
+    const prof = [
+        [0, 9], [5.2, 9], [5.6, 10.5], [4.2, 12.5], [3.4, 14], [3.0, 17], [3.6, 20], [4.4, 23],
+        [4.6, 26], [4.0, 29], [3.0, 31], [2.6, 34], [2.6, 44], [3.2, 46], [3.2, 47.5], [2.4, 49],
+        [2.4, 55], [3.4, 57], [3.4, 58.5], [2.6, 60], [2.2, 62], [4.2, 63.5], [6, 65], [7.5, 66.5],
+        [7.5, 68.2], [0, 68.2],
+    ].map(([x, y]) => new THREE.Vector2(x / 100, y / 100));
+    const col = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), iron);
+    col.castShadow = col.receiveShadow = true;
+    g.add(col);
+    // pied : 3 jambes en S qui partent du collier, s'évasent en volute et se posent sur un patin
+    const taper = (pts, r0, r1) => {
+        for (let k = 0; k < pts.length - 1; k++) {
+            const A = new THREE.Vector3(...pts[k]).divideScalar(100),
+                Bv = new THREE.Vector3(...pts[k + 1]).divideScalar(100),
+                dir = Bv.clone().sub(A),
+                ra = (r0 + (r1 - r0) * (k / (pts.length - 1))) / 100,
+                rb = (r0 + (r1 - r0) * ((k + 1) / (pts.length - 1))) / 100;
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, dir.length() * 1.04, 12), iron);
+            m.position.copy(A).add(Bv).multiplyScalar(0.5);
+            m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+            m.castShadow = m.receiveShadow = true;
+            g.add(m);
+        }
+    };
+    for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * Math.PI) / 3 + Math.PI / 2,
+            c = Math.cos(a),
+            sn = Math.sin(a);
+        // profil (rayon, hauteur) : sort du collier, monte un peu puis redescend en arc vers le sol
+        const curve = new THREE.CatmullRomCurve3(
+            [[5, 11], [10, 13.5], [16, 12.5], [21, 9], [25, 5.2], [27.5, 2.2], [28.5, 1.4]].map(
+                ([rr, y]) => new THREE.Vector3(c * rr, y, sn * rr),
+            ),
+        );
+        const pts = curve.getPoints(14).map((v) => [v.x, v.y, v.z]);
+        taper(pts, 2.4, 1.2);
+        // volute : petit disque-patin à plat sur le sol
+        Cyl(g, 2.6, 2.6, 1.4, c * 28.5, 0.7, sn * 28.5, iron);
+        // nervure entre le collier et la jambe
+        rod(g, [c * 5.5, 9.5, sn * 5.5], [c * 14, 11, sn * 14], 0.9, iron);
+    }
+    // plateau de fonte : 3 petits tasseaux de renfort sous le marbre
+    return g;
+}
+
+// IKEA TÄRNÖ (900.954.28) : chaise pliante en acier époxy noir, 5 lattes d'assise et 2 lattes de dossier en acacia teinté brun clair.
+// Cotes fiche : 39 x 40 x 79, assise 39 x 28 à 45 cm.
+function tarnoChair(w, d) {
+    const g = new THREE.Group(),
+        steel = std(0x151517, {roughness: 0.5, metalness: 0.45, envMap: MAT.chrome.envMap}),
+        acacia = std(0x9b6a3b, {roughness: 0.65}),
+        hw = w / 2 - 3, // axe des tubes latéraux
+        zr = -d / 2, // arrière
+        zf = d / 2; // avant
+    const SY = 45; // hauteur d'assise
+    // tous les tubes partent/arrivent sur un autre tube (rien dans le vide)
+    const rzAt = (y) => zr + 1 + (10 * (y - 0.8)) / (SY - 1 - 0.8); // z du montant arrière à la hauteur y
+    for (const sx of [-hw, hw]) {
+        // montant arrière : pied -> charnière d'assise -> haut du dossier
+        rod(g, [sx, 0.8, zr + 1], [sx, SY - 1, zr + 11], 0.8, steel);
+        rod(g, [sx, SY - 1, zr + 11], [sx, 78, zr + 6], 0.8, steel);
+        // rail d'assise : de la charnière arrière à l'avant
+        rod(g, [sx, SY - 1, zr + 11], [sx, SY - 1, zf - 2], 0.7, steel);
+        // pied avant : du bout du rail jusqu'au sol
+        rod(g, [sx, SY - 1, zf - 2], [sx, 0.8, zf - 1], 0.8, steel);
+        // X : branche A (avant du rail -> pied arrière), branche B (montant arrière -> pied avant)
+        rod(g, [sx, SY - 1, zf - 6], [sx, 0.8, zr + 1], 0.7, steel);
+        rod(g, [sx, 30, rzAt(30)], [sx, 0.8, zf - 1], 0.7, steel);
+        // patins sous les pieds
+        B(g, sx - 1.2, sx + 1.2, 0, 1.4, zr - 0.6, zr + 2.6, steel);
+        B(g, sx - 1.2, sx + 1.2, 0, 1.4, zf - 2.6, zf + 0.4, steel);
+    }
+    // traverses entre les deux côtés, posées sur les pieds
+    rod(g, [-hw, 1.2, zf - 1], [hw, 1.2, zf - 1], 0.6, steel);
+    rod(g, [-hw, 1.2, zr + 1], [hw, 1.2, zr + 1], 0.6, steel);
+    // 5 lattes d'assise (39 x 28) posées sur les rails
+    const sd = 28,
+        n = 5,
+        gap = 0.8,
+        sl = (sd - gap * (n - 1)) / n;
+    for (let i = 0; i < n; i++) {
+        const z1 = zf - i * (sl + gap);
+        B(g, -w / 2, w / 2, SY - 0.3, SY + 1.7, z1 - sl, z1, acacia);
+    }
+    // 2 lattes de dossier fixées devant les montants
+    const bz = (y) => zr + 11 - ((y - (SY - 1)) / (78 - (SY - 1))) * 5;
+    for (const [y0, y1] of [[63, 70], [71.5, 78.5]]) {
+        const zc = bz((y0 + y1) / 2) + 1.6;
+        B(g, -w / 2, w / 2, y0, y1, zc - 0.9, zc + 0.9, acacia);
+    }
+    return g;
+}
+
 export const BUILDERS = {
+    marbleBistroTable,
+    tarnoChair,
     kallax,
     kallaxDecor,
     walnutHeadboard,
